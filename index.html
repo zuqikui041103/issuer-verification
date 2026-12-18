@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>签发核验与二维码</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 20px; background: #111; color: #f3f4f6; }
+    .card { max-width: 480px; margin: 0 auto; background: #1b1d22; border: 1px solid #2d3139; border-radius: 14px; padding: 20px; }
+    h1 { font-size: 18px; margin: 0 0 12px; }
+    input, button { width: 100%; box-sizing: border-box; border-radius: 10px; padding: 12px; font-size: 15px; }
+    input { background: #111317; border: 1px solid #3a3f4b; color: #fff; margin-bottom: 10px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    button { background: #22c55e; color: #0b140e; border: 0; font-weight: 600; cursor: pointer; }
+    button.secondary { background: #2d3139; color: #f3f4f6; }
+    .qr-box { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    pre { margin-top: 14px; padding: 12px; border-radius: 10px; background: #111317; white-space: pre-wrap; word-break: break-word; font-size: 13px; }
+    .hint { font-size: 12px; color: #9ca3af; word-break: break-all; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>证书状态在线核验</h1>
+    <input id="certInput" type="text" placeholder="输入证书编号，例如 CERT-2026-001" />
+    <div class="row">
+      <button id="verifyBtn" type="button">立即核验</button>
+      <button id="qrBtn" class="secondary" type="button">生成核验码</button>
+    </div>
+    <div class="qr-box">
+      <div id="qrLink" class="hint"></div>
+    </div>
+    <pre id="result">等待查询...</pre>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://tgxxmzehjkkiklksydmp.supabase.co';
+    const PUBLISHABLE_KEY = 'sb_publishable_gqmezevbzjlwhk9kfwk29g_jv1azxmt';
+
+    const inputEl = document.getElementById('certInput');
+    const resultEl = document.getElementById('result');
+    const verifyBtn = document.getElementById('verifyBtn');
+    const qrBtn = document.getElementById('qrBtn');
+    const qrLink = document.getElementById('qrLink');
+
+    const params = new URLSearchParams(location.search);
+    const preset = params.get('cert');
+    if (preset) {
+      inputEl.value = preset;
+      verifyCert(preset);
+      renderQrLink(preset);
+    }
+
+    verifyBtn.addEventListener('click', () => {
+      const cert = inputEl.value.trim();
+      verifyCert(cert);
+      if (cert) renderQrLink(cert);
+    });
+
+    qrBtn.addEventListener('click', () => {
+      const cert = inputEl.value.trim();
+      if (!cert) {
+        resultEl.textContent = '请先输入证书编号再生成核验码。';
+        return;
+      }
+      renderQrLink(cert);
+    });
+
+    function renderQrLink(cert) {
+      const base = location.origin + location.pathname;
+      qrLink.textContent = `${base}?cert=${encodeURIComponent(cert)}`;
+    }
+
+    async function verifyCert(certNumber) {
+      if (!certNumber) {
+        resultEl.textContent = '请先输入证书编号。';
+        return;
+      }
+      resultEl.textContent = '正在核验...';
+      try {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/verify_certificate`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': PUBLISHABLE_KEY,
+            'Authorization': `Bearer ${PUBLISHABLE_KEY}`
+          },
+          body: JSON.stringify({ p_cert_number: certNumber })
+        });
+        const data = await res.json();
+        resultEl.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        resultEl.textContent = '请求失败：' + err.message;
+      }
+    }
+  </script>
+</body>
+</html>
